@@ -72,6 +72,22 @@ export default function App() {
     }
   }
 
+  // NEW: Delete handling pipeline
+  const deleteOrderFromState = async (orderToDelete) => {
+    setOrders(current => current.filter(o => o.id !== orderToDelete.id));
+    if (GOOGLE_APP_URL !== 'YOUR_GOOGLE_SCRIPT_URL_HERE') {
+      try {
+        await fetch(GOOGLE_APP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'deleteOrder', data: orderToDelete }),
+        })
+      } catch (err) {
+        console.error("API Error deleting order:", err)
+      }
+    }
+  }
+
   return (
     <div className="relative min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-blue-500/30 overflow-x-hidden">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_top_left,rgba(59,130,246,0.05),transparent_35%),radial-gradient(circle_at_top_right,rgba(16,185,129,0.03),transparent_30%)]" />
@@ -99,9 +115,9 @@ export default function App() {
         </aside>
 
         <main className="flex-1 p-3 sm:p-6 lg:p-8 w-full max-w-[100vw]">
-          <div className="w-full max-w-5xl mx-auto">
+          <div className="w-full max-w-4xl mx-auto">
             {activeTab === 'new' && <OrderForm categories={categories} managers={managers} addOrder={(nextOrder) => setOrders((currentOrders) => [nextOrder, ...currentOrders])} />}
-            {activeTab === 'dispatch' && <DispatchQueue categories={categories} orders={orders} managers={managers} updateOrder={updateOrderInState} />}
+            {activeTab === 'dispatch' && <DispatchQueue categories={categories} orders={orders} managers={managers} updateOrder={updateOrderInState} deleteOrder={deleteOrderFromState} />}
             {activeTab === 'dashboard' && <AnalyticsDashboard orders={orders} />}
             {activeTab === 'settings' && <ManagerConfig categories={categories} setCategories={setCategories} managers={managers} setManagers={setManagers} />}
           </div>
@@ -194,7 +210,7 @@ function OrderForm({ categories, managers, addOrder }) {
   return (
     <section className="w-full rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
       <div className="mb-4">
-        <h3 className="text-base font-bold text-slate-900 tracking-tight">Create an order</h3>
+        <h3 className="text-sm font-bold text-slate-900 tracking-tight uppercase">Create an order</h3>
       </div>
 
       {success && (
@@ -210,15 +226,15 @@ function OrderForm({ categories, managers, addOrder }) {
           </div>
           <div className="flex-1">
             <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Received Date</label>
-            <input type="date" required className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 transition-colors"
+            <input type="date" required className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 transition-colors"
               value={formData.receivedDate} onChange={(e) => setFormData({ ...formData, receivedDate: e.target.value })} />
           </div>
         </div>
 
         <div>
           <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Party Number <span className="text-red-500">*</span></label>
-          <input type="text" required placeholder="e.g. P-1002 (Must be unique)"
-            className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 placeholder:text-slate-400 transition-colors"
+          <input type="text" required placeholder="e.g. P-1002"
+            className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 placeholder:text-slate-400 transition-colors"
             value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
         </div>
 
@@ -229,7 +245,7 @@ function OrderForm({ categories, managers, addOrder }) {
           {formData.category === 'Others' && (
             <div className="flex-1">
               <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Custom Category</label>
-              <input type="text" required placeholder="Type custom category..." className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500"
+              <input type="text" required placeholder="Type custom category..." className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
                 value={formData.customCategory} onChange={(e) => setFormData({ ...formData, customCategory: e.target.value })} />
             </div>
           )}
@@ -237,7 +253,7 @@ function OrderForm({ categories, managers, addOrder }) {
 
         <div>
           <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Model / Shape</label>
-          <input type="text" required placeholder="e.g. 30mm round" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 placeholder:text-slate-400"
+          <input type="text" required placeholder="e.g. 30mm round" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 placeholder:text-slate-400"
             value={formData.model} onChange={(e) => setFormData({ ...formData, model: e.target.value })} />
         </div>
 
@@ -249,28 +265,28 @@ function OrderForm({ categories, managers, addOrder }) {
           <div className="flex flex-col gap-1.5">
             {formData.godList.map((item, index) => (
               <div key={index} className="flex gap-1.5 items-center">
-                <input type="text" required placeholder="Item Details" className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 transition-colors"
+                <input type="text" required placeholder="Item Details" className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-blue-500"
                   value={item.name} onChange={(e) => handleGodChange(index, 'name', e.target.value)} />
-                <input type="number" min="1" required placeholder="Qty" className="w-20 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 text-center transition-colors"
+                <input type="number" min="1" required placeholder="Qty" className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 outline-none focus:border-blue-500 text-center"
                   value={item.qty} onChange={(e) => handleGodChange(index, 'qty', e.target.value)} />
                 {formData.godList.length > 1 && (
-                  <button type="button" onClick={() => handleRemoveGodRow(index)} className="p-1.5 text-slate-400 hover:text-red-500 transition-colors"><Trash2 size={16} /></button>
+                  <button type="button" onClick={() => handleRemoveGodRow(index)} className="text-slate-400 hover:text-red-500"><Trash2 size={14} /></button>
                 )}
               </div>
             ))}
           </div>
-          <button type="button" onClick={handleAddGodRow} className="mt-3 text-[11px] font-bold uppercase tracking-wider text-blue-600 hover:text-blue-800 flex items-center gap-1 transition-colors">
-            <PlusCircle size={14} /> Add row
+          <button type="button" onClick={handleAddGodRow} className="mt-2 text-[10px] font-bold uppercase tracking-wider text-blue-600 hover:text-blue-800 flex items-center gap-1">
+            <PlusCircle size={12} /> Add row
           </button>
         </div>
 
         <div>
-          <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Additional Notes</label>
-          <textarea placeholder="Manufacturing notes..." className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 min-h-[60px] placeholder:text-slate-400 transition-colors"
+          <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Additional Notes</label>
+          <textarea placeholder="Manufacturing notes..." className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 min-h-[50px]"
             value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} />
         </div>
 
-        <button type="submit" disabled={isSubmitting || calculatedTotal <= 0} className="w-full mt-2 rounded-xl bg-blue-600 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-blue-700 hover:shadow-md disabled:opacity-70 transition-all">
+        <button type="submit" disabled={isSubmitting || calculatedTotal <= 0} className="w-full rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-70 transition-all">
           {isSubmitting ? 'Logging...' : `Submit Order (${calculatedTotal})`}
         </button>
       </form>
@@ -291,7 +307,6 @@ function AnalyticsDashboard({ orders }) {
   const completedOrdersCount = orders.filter(o => o.status === 'Completed').length;
   const completionRate = totalVolume > 0 ? Math.round((totalDispatched / totalVolume) * 100) : 0;
 
-  // Process data for charts & manager tables
   const chartDataMap = {};
   const managerDataMap = {};
 
@@ -328,11 +343,10 @@ function AnalyticsDashboard({ orders }) {
 
   return (
     <div className="space-y-4 w-full">
-      {/* Concise Micro-Metrics Grid */}
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">
-        <MetricCard title="Total Volume" value={totalVolume} accent="text-slate-900" />
-        <MetricCard title="Dispatched" value={totalDispatched} accent="text-emerald-600" />
-        <MetricCard title="Pending" value={totalVolume - totalDispatched} accent="text-amber-500" />
+        <MetricCard title="Total Requested" value={totalVolume} accent="text-slate-900" />
+        <MetricCard title="Total Dispatched" value={totalDispatched} accent="text-emerald-600" />
+        <MetricCard title="Pending Volume" value={totalVolume - totalDispatched} accent="text-amber-500" />
         <MetricCard title="Complete %" value={`${completionRate}%`} accent="text-blue-600" />
         <MetricCard title="Total Orders" value={totalOrdersCount} accent="text-slate-900" />
         <MetricCard title="Active Orders" value={activeOrdersCount} accent="text-blue-600" />
@@ -340,7 +354,6 @@ function AnalyticsDashboard({ orders }) {
         <MetricCard title="Categories" value={totalUniqueCategories} accent="text-purple-600" />
       </div>
 
-      {/* Prominent Manager Status Table */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm w-full">
         <div className="mb-3">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active Manager Status</h3>
@@ -391,7 +404,6 @@ function AnalyticsDashboard({ orders }) {
         )}
       </section>
 
-      {/* Category Chart Section */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm w-full">
         <div className="mb-2">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Volume Breakdown by Category</h3>
@@ -423,22 +435,21 @@ function MetricCard({ title, value, accent }) {
   )
 }
 
-function DispatchQueue({ categories, orders, managers, updateOrder }) {
+function DispatchQueue({ categories, orders, managers, updateOrder, deleteOrder }) {
   const [filterMode, setFilterMode] = useState('Active')
   const [managerFilter, setManagerFilter] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
 
   let filteredOrders = orders.filter(order => {
-    const passStatus = filterMode === 'All' ||
-      (filterMode === 'Active' && order.status !== 'Completed') ||
-      (filterMode === 'Completed' && order.status === 'Completed');
-
+    const passStatus = filterMode === 'All' || (filterMode === 'Active' && order.status !== 'Completed') || (filterMode === 'Completed' && order.status === 'Completed');
     const passManager = managerFilter === 'All' || order.manager === managerFilter;
+
+    // FIX: String cast avoids crashing if 'order.name', 'manager', or 'category' parses as numbers
     const query = searchQuery.toLowerCase().trim();
     const passSearch = query === '' ||
-      (order.name?.toLowerCase().includes(query)) ||
-      (order.manager?.toLowerCase().includes(query)) ||
-      (order.category?.toLowerCase().includes(query));
+      (String(order.name || '').toLowerCase().includes(query)) ||
+      (String(order.manager || '').toLowerCase().includes(query)) ||
+      (String(order.category || '').toLowerCase().includes(query));
 
     return passStatus && passManager && passSearch;
   });
@@ -451,7 +462,7 @@ function DispatchQueue({ categories, orders, managers, updateOrder }) {
         <div className="flex flex-col md:flex-row gap-4">
           <div className="relative flex-1">
             <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"><Search size={16} /></div>
-            <input type="text" placeholder="Search orders..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-blue-500 transition-colors" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+            <input type="text" placeholder="Search orders..." className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-blue-500 transition-colors" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
           </div>
 
           <div className="flex gap-2">
@@ -469,14 +480,14 @@ function DispatchQueue({ categories, orders, managers, updateOrder }) {
         <div className="flex justify-between items-center px-1">
           <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Queue ({filteredOrders.length})</h3>
         </div>
-        {filteredOrders.map((order) => <OrderCard key={order.name} order={order} categories={categories} managers={managers} updateOrder={updateOrder} />)}
+        {filteredOrders.map((order) => <OrderCard key={order.name} order={order} categories={categories} managers={managers} updateOrder={updateOrder} deleteOrder={deleteOrder} />)}
         {filteredOrders.length === 0 && <div className="text-center py-10 text-slate-400 text-sm border border-dashed border-slate-200 rounded-xl">No active orders found.</div>}
       </div>
     </div>
   )
 }
 
-function OrderCard({ order, categories, managers, updateOrder }) {
+function OrderCard({ order, categories, managers, updateOrder, deleteOrder }) {
   const [dispatchQty, setDispatchQty] = useState('');
   const [dispatchDate, setDispatchDate] = useState(new Date().toISOString().split('T')[0]);
 
@@ -510,6 +521,13 @@ function OrderCard({ order, categories, managers, updateOrder }) {
     };
     updateOrder(updated);
     setIsEditing(false);
+  }
+
+  const handleDelete = () => {
+    if (window.confirm(`Are you sure you want to completely delete record "${order.name}"?`)) {
+      deleteOrder(order);
+      setIsEditing(false);
+    }
   }
 
   const handleDispatch = () => {
@@ -557,6 +575,13 @@ function OrderCard({ order, categories, managers, updateOrder }) {
           <button onClick={() => setEditForm({ ...editForm, godDetails: [...editForm.godDetails, { name: '', qty: '' }] })} className="text-blue-600 text-[10px] font-bold uppercase mt-1 flex items-center gap-1 hover:text-blue-800 transition"><PlusCircle size={12} /> Add Item</button>
         </div>
         <div><textarea className="w-full p-2 rounded-lg border border-slate-300 text-xs h-14 outline-none focus:border-blue-500" placeholder="Notes..." value={editForm.description} onChange={e => setEditForm({ ...editForm, description: e.target.value })} /></div>
+
+        {/* NEW: Explicit Total Removal Action Button */}
+        <div className="mt-3 pt-2 border-t border-blue-100 flex justify-end">
+          <button type="button" onClick={handleDelete} className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors border border-red-200">
+            <Trash2 size={14} /> Delete Record Permanently
+          </button>
+        </div>
       </div>
     );
   }
@@ -737,7 +762,7 @@ function ReactDropdown({ label, value, onChange, options, placeholder = "Select.
       {label && <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</label>}
       <div
         onClick={() => !disabled && setIsOpen(!isOpen)}
-        className={`flex w-full items-center justify-between rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:bg-white cursor-pointer ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${isOpen ? 'border-blue-500 ring-2 ring-blue-500/20 bg-white' : ''}`}
+        className={`flex w-full items-center justify-between rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:bg-white cursor-pointer ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${isOpen ? 'border-blue-500 ring-2 ring-blue-500/20 bg-white' : ''}`}
       >
         <span className={value ? "text-slate-900 truncate" : "text-slate-400 truncate"}>{value || placeholder}</span>
         <svg className={`h-4 w-4 text-slate-400 transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
